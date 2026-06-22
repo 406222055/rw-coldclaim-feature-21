@@ -104,8 +104,10 @@ function renderClaims() {
       detailItem("到货温度", `${claim.temperatureCelsius.toFixed(1)} C`),
       detailItem("处理状态", statusLabels[claim.status]),
       detailItem("赔付金额", formatMoney(claim.approvedAmount)),
-      detailItem("处理说明", claim.handlerNote || "未处理")
+      detailItem("最新说明", claim.handlerNote || "未处理")
     );
+
+    renderHandlerNoteHistory(node.querySelector(".history-list"), claim.handlerNoteHistory);
 
     const resolveForm = node.querySelector(".resolve-form");
     if (claim.status !== "pending") {
@@ -141,10 +143,53 @@ async function resolveClaim(event, id) {
       throw new Error(result.error || "处理失败");
     }
     setMessage("处理结果已保存。", "success");
+    form.elements.handlerNote.value = "";
     await loadClaims();
   } catch (error) {
     setMessage(error.message, "error");
   }
+}
+
+function renderHandlerNoteHistory(container, history) {
+  container.replaceChildren();
+  if (!history || history.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "history-empty";
+    empty.textContent = "暂无处理说明记录";
+    container.append(empty);
+    return;
+  }
+
+  const sorted = [...history].sort((a, b) => {
+    if (a.timestamp === "历史记录") return -1;
+    if (b.timestamp === "历史记录") return 1;
+    return a.timestamp.localeCompare(b.timestamp);
+  });
+
+  sorted.forEach((entry) => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+
+    const header = document.createElement("div");
+    header.className = "history-item-header";
+
+    const time = document.createElement("span");
+    time.className = "history-time";
+    time.textContent = formatTime(entry.timestamp);
+
+    const operator = document.createElement("span");
+    operator.className = "history-operator";
+    operator.textContent = entry.operator === "system" ? "系统" : "处理人";
+
+    header.append(time, operator);
+
+    const content = document.createElement("div");
+    content.className = "history-content";
+    content.textContent = entry.content;
+
+    item.append(header, content);
+    container.append(item);
+  });
 }
 
 function syncApprovedAmount(form) {

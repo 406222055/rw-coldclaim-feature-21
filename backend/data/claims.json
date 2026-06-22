@@ -11,6 +11,7 @@
     "status": "pending",
     "approvedAmount": 0,
     "handlerNote": "",
+    "handlerNoteHistory": [],
     "createdAt": "2026-06-21T16:55:43+08:00",
     "updatedAt": "2026-06-21T16:55:43+08:00"
   },
@@ -26,6 +27,13 @@
     "status": "approved",
     "approvedAmount": 1180.5,
     "handlerNote": "Auto verification approved.",
+    "handlerNoteHistory": [
+      {
+        "content": "Auto verification approved.",
+        "timestamp": "历史记录",
+        "operator": "system"
+      }
+    ],
     "createdAt": "2026-06-21T20:51:23+08:00",
     "updatedAt": "2026-06-21T20:51:23+08:00"
   },
@@ -41,6 +49,13 @@
     "status": "approved",
     "approvedAmount": 620,
     "handlerNote": "Auto verification after rename approved.",
+    "handlerNoteHistory": [
+      {
+        "content": "Auto verification after rename approved.",
+        "timestamp": "历史记录",
+        "operator": "system"
+      }
+    ],
     "createdAt": "2026-06-21T20:55:05+08:00",
     "updatedAt": "2026-06-21T20:55:05+08:00"
   }

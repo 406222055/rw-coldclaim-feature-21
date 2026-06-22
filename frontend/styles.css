@@ -347,10 +347,92 @@ textarea:focus {
   font-size: 13px;
 }
 
+.handler-note-history {
+  margin-bottom: 12px;
+  border: 1px solid #e4ecea;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.history-title {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4ecea;
+  background: #f6faf8;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-list {
+  padding: 8px;
+}
+
+.history-empty {
+  padding: 16px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.history-item {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #f8fbf9;
+}
+
+.history-item + .history-item {
+  margin-top: 6px;
+}
+
+.history-item-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.history-time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.history-operator {
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: #e5f3f0;
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-content {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .resolve-form {
   display: grid;
-  grid-template-columns: 128px 120px minmax(180px, 1fr) 104px;
   gap: 8px;
+}
+
+.resolve-row-1 {
+  display: grid;
+  grid-template-columns: 128px 120px 104px;
+  gap: 8px;
+}
+
+.resolve-row-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.resolve-form textarea {
+  min-height: 60px;
+  resize: vertical;
 }
 
 .resolve-form[hidden] {
@@ -378,7 +460,8 @@ textarea:focus {
 
   .summary,
   .details,
-  .resolve-form {
+  .resolve-row-1,
+  .resolve-row-2 {
     grid-template-columns: 1fr;
   }
 

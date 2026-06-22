@@ -31,20 +31,27 @@ var (
 	}
 )
 
+type HandlerNoteEntry struct {
+	Content   string `json:"content"`
+	Timestamp string `json:"timestamp"`
+	Operator  string `json:"operator"`
+}
+
 type Claim struct {
-	ID                 string  `json:"id"`
-	ShipmentNo         string  `json:"shipmentNo"`
-	StoreName          string  `json:"storeName"`
-	ContactName        string  `json:"contactName"`
-	EventType          string  `json:"eventType"`
-	TemperatureCelsius float64 `json:"temperatureCelsius"`
-	RequestedAmount    float64 `json:"requestedAmount"`
-	Description        string  `json:"description"`
-	Status             string  `json:"status"`
-	ApprovedAmount     float64 `json:"approvedAmount"`
-	HandlerNote        string  `json:"handlerNote"`
-	CreatedAt          string  `json:"createdAt"`
-	UpdatedAt          string  `json:"updatedAt"`
+	ID                 string             `json:"id"`
+	ShipmentNo         string             `json:"shipmentNo"`
+	StoreName          string             `json:"storeName"`
+	ContactName        string             `json:"contactName"`
+	EventType          string             `json:"eventType"`
+	TemperatureCelsius float64            `json:"temperatureCelsius"`
+	RequestedAmount    float64            `json:"requestedAmount"`
+	Description        string             `json:"description"`
+	Status             string             `json:"status"`
+	ApprovedAmount     float64            `json:"approvedAmount"`
+	HandlerNote        string             `json:"handlerNote"`
+	HandlerNoteHistory []HandlerNoteEntry `json:"handlerNoteHistory"`
+	CreatedAt          string             `json:"createdAt"`
+	UpdatedAt          string             `json:"updatedAt"`
 }
 
 type createClaimRequest struct {
@@ -116,6 +123,12 @@ func newClaimStore(path string) (*claimStore, error) {
 	}
 	if err := json.Unmarshal(content, &store.claims); err != nil {
 		return nil, fmt.Errorf("read claims data: %w", err)
+	}
+	migrated := migrateHandlerNotes(store.claims)
+	if migrated {
+		if err := store.saveLocked(); err != nil {
+			return nil, fmt.Errorf("migrate handler notes: %w", err)
+		}
 	}
 	return store, nil
 }
@@ -214,6 +227,7 @@ func (s *claimStore) createClaim(w http.ResponseWriter, r *http.Request) {
 		Status:             "pending",
 		ApprovedAmount:     0,
 		HandlerNote:        "",
+		HandlerNoteHistory: []HandlerNoteEntry{},
 		CreatedAt:          now,
 		UpdatedAt:          now,
 	}
@@ -247,8 +261,20 @@ func (s *claimStore) resolveClaim(w http.ResponseWriter, r *http.Request, id str
 		}
 		s.claims[i].Status = req.Status
 		s.claims[i].ApprovedAmount = req.ApprovedAmount
-		s.claims[i].HandlerNote = req.HandlerNote
-		s.claims[i].UpdatedAt = time.Now().Format(time.RFC3339)
+		now := time.Now().Format(time.RFC3339)
+		if req.HandlerNote != "" {
+			newEntry := HandlerNoteEntry{
+				Content:   req.HandlerNote,
+				Timestamp: now,
+				Operator:  "handler",
+			}
+			if s.claims[i].HandlerNoteHistory == nil {
+				s.claims[i].HandlerNoteHistory = []HandlerNoteEntry{}
+			}
+			s.claims[i].HandlerNoteHistory = append(s.claims[i].HandlerNoteHistory, newEntry)
+			s.claims[i].HandlerNote = req.HandlerNote
+		}
+		s.claims[i].UpdatedAt = now
 		if err := s.saveLocked(); err != nil {
 			writeError(w, http.StatusInternalServerError, "save claim failed")
 			return
@@ -288,8 +314,8 @@ func validateResolveRequest(req resolveClaimRequest) error {
 	if !validStatuses[req.Status] || req.Status == "pending" {
 		return errors.New("status must be approved, rejected, or more_info")
 	}
-	if req.HandlerNote == "" || len(req.HandlerNote) > 300 {
-		return errors.New("handler note is required and must be within 300 characters")
+	if req.HandlerNote != "" && len(req.HandlerNote) > 300 {
+		return errors.New("handler note must be within 300 characters")
 	}
 	if req.Status == "approved" {
 		if req.ApprovedAmount <= 0 || req.ApprovedAmount > 100000 {
@@ -326,6 +352,7 @@ func seedClaims() []Claim {
 			Status:             "pending",
 			ApprovedAmount:     0,
 			HandlerNote:        "",
+			HandlerNoteHistory: []HandlerNoteEntry{},
 			CreatedAt:          now,
 			UpdatedAt:          now,
 		},
@@ -338,6 +365,27 @@ func nextClaimID(now string, seq int) string {
 		parsed = time.Now()
 	}
 	return fmt.Sprintf("CLM-%s-%04d", parsed.Format("20060102"), seq)
+}
+
+func migrateHandlerNotes(claims []Claim) bool {
+	migrated := false
+	for i := range claims {
+		if claims[i].HandlerNoteHistory == nil {
+			claims[i].HandlerNoteHistory = []HandlerNoteEntry{}
+			migrated = true
+		}
+		if len(claims[i].HandlerNoteHistory) == 0 && strings.TrimSpace(claims[i].HandlerNote) != "" {
+			claims[i].HandlerNoteHistory = []HandlerNoteEntry{
+				{
+					Content:   claims[i].HandlerNote,
+					Timestamp: "历史记录",
+					Operator:  "system",
+				},
+			}
+			migrated = true
+		}
+	}
+	return migrated
 }
 
 func normalizeKey(value string) string {
