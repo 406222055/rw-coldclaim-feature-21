@@ -111,7 +111,7 @@ function renderClaims() {
 
     const resolveForm = node.querySelector(".resolve-form");
     const resolveRow1 = node.querySelector(".resolve-row-1");
-    resolveForm.addEventListener("submit", (event) => resolveClaim(event, claim.id));
+    resolveForm.addEventListener("submit", (event) => resolveClaim(event, claim.id, claim.status));
     if (claim.status === "pending") {
       resolveRow1.hidden = false;
       resolveForm.elements.status.addEventListener("change", () => syncApprovedAmount(resolveForm));
@@ -128,16 +128,17 @@ function renderClaims() {
   });
 }
 
-async function resolveClaim(event, id) {
+async function resolveClaim(event, id, currentStatus) {
   event.preventDefault();
   const form = event.currentTarget;
-  const status = form.elements.status.value;
+  const isPending = currentStatus === "pending";
+  const status = isPending ? form.elements.status.value : "";
   const handlerNote = form.elements.handlerNote.value.trim();
-  const hasStatus = status && status !== "pending";
+  const hasStatus = isPending && status && status !== "pending";
   const hasNote = handlerNote.length > 0;
 
   if (!hasStatus && !hasNote) {
-    setMessage("请输入处理说明或选择处理结果。", "error");
+    setMessage(isPending ? "请输入处理说明或选择处理结果。" : "请输入处理说明。", "error");
     return;
   }
 

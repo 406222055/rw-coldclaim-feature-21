@@ -261,6 +261,10 @@ func (s *claimStore) resolveClaim(w http.ResponseWriter, r *http.Request, id str
 		}
 		now := time.Now().Format(time.RFC3339)
 		if req.Status != "" {
+			if s.claims[i].Status != "pending" {
+				writeError(w, http.StatusBadRequest, "cannot change status of a processed claim")
+				return
+			}
 			s.claims[i].Status = req.Status
 			s.claims[i].ApprovedAmount = req.ApprovedAmount
 		}
