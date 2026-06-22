@@ -259,9 +259,11 @@ func (s *claimStore) resolveClaim(w http.ResponseWriter, r *http.Request, id str
 		if s.claims[i].ID != id {
 			continue
 		}
-		s.claims[i].Status = req.Status
-		s.claims[i].ApprovedAmount = req.ApprovedAmount
 		now := time.Now().Format(time.RFC3339)
+		if req.Status != "" {
+			s.claims[i].Status = req.Status
+			s.claims[i].ApprovedAmount = req.ApprovedAmount
+		}
 		if req.HandlerNote != "" {
 			newEntry := HandlerNoteEntry{
 				Content:   req.HandlerNote,
@@ -311,20 +313,25 @@ func validateCreateRequest(req createClaimRequest) error {
 }
 
 func validateResolveRequest(req resolveClaimRequest) error {
-	if !validStatuses[req.Status] || req.Status == "pending" {
-		return errors.New("status must be approved, rejected, or more_info")
+	hasStatus := req.Status != ""
+	hasNote := req.HandlerNote != ""
+	if !hasStatus && !hasNote {
+		return errors.New("at least one of status or handler note is required")
 	}
-	if req.HandlerNote != "" && len(req.HandlerNote) > 300 {
-		return errors.New("handler note must be within 300 characters")
-	}
-	if req.Status == "approved" {
-		if req.ApprovedAmount <= 0 || req.ApprovedAmount > 100000 {
-			return errors.New("approved amount must be between 0 and 100000")
+	if hasStatus {
+		if !validStatuses[req.Status] || req.Status == "pending" {
+			return errors.New("status must be approved, rejected, or more_info")
 		}
-		return nil
+		if req.Status == "approved" {
+			if req.ApprovedAmount <= 0 || req.ApprovedAmount > 100000 {
+				return errors.New("approved amount must be between 0 and 100000")
+			}
+		} else if req.ApprovedAmount != 0 {
+			return errors.New("approved amount must be 0 unless approved")
+		}
 	}
-	if req.ApprovedAmount != 0 {
-		return errors.New("approved amount must be 0 unless approved")
+	if hasNote && len(req.HandlerNote) > 300 {
+		return errors.New("handler note must be within 300 characters")
 	}
 	return nil
 }

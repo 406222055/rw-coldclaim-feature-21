@@ -110,12 +110,18 @@ function renderClaims() {
     renderHandlerNoteHistory(node.querySelector(".history-list"), claim.handlerNoteHistory);
 
     const resolveForm = node.querySelector(".resolve-form");
-    if (claim.status !== "pending") {
-      resolveForm.hidden = true;
-    } else {
-      resolveForm.addEventListener("submit", (event) => resolveClaim(event, claim.id));
+    const resolveRow1 = node.querySelector(".resolve-row-1");
+    resolveForm.addEventListener("submit", (event) => resolveClaim(event, claim.id));
+    if (claim.status === "pending") {
+      resolveRow1.hidden = false;
       resolveForm.elements.status.addEventListener("change", () => syncApprovedAmount(resolveForm));
       syncApprovedAmount(resolveForm);
+      resolveForm.querySelector("button").textContent = "保存处理";
+      resolveForm.elements.handlerNote.placeholder = "新增处理说明（可选，留空则仅更新状态）";
+    } else {
+      resolveRow1.hidden = true;
+      resolveForm.querySelector("button").textContent = "追加说明";
+      resolveForm.elements.handlerNote.placeholder = "输入追加的处理说明...";
     }
 
     claimList.append(node);
@@ -126,11 +132,23 @@ async function resolveClaim(event, id) {
   event.preventDefault();
   const form = event.currentTarget;
   const status = form.elements.status.value;
-  const payload = {
-    status,
-    approvedAmount: status === "approved" ? Number(form.elements.approvedAmount.value) : 0,
-    handlerNote: form.elements.handlerNote.value,
-  };
+  const handlerNote = form.elements.handlerNote.value.trim();
+  const hasStatus = status && status !== "pending";
+  const hasNote = handlerNote.length > 0;
+
+  if (!hasStatus && !hasNote) {
+    setMessage("请输入处理说明或选择处理结果。", "error");
+    return;
+  }
+
+  const payload = {};
+  if (hasStatus) {
+    payload.status = status;
+    payload.approvedAmount = status === "approved" ? Number(form.elements.approvedAmount.value) : 0;
+  }
+  if (hasNote) {
+    payload.handlerNote = handlerNote;
+  }
 
   try {
     const response = await fetch(`/api/claims/${encodeURIComponent(id)}`, {
@@ -142,7 +160,7 @@ async function resolveClaim(event, id) {
     if (!response.ok) {
       throw new Error(result.error || "处理失败");
     }
-    setMessage("处理结果已保存。", "success");
+    setMessage(hasStatus ? "处理结果已保存。" : "说明已追加。", "success");
     form.elements.handlerNote.value = "";
     await loadClaims();
   } catch (error) {
